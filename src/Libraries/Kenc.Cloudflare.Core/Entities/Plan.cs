@@ -14,6 +14,7 @@
         public string? Name { get; set; }
 
         [JsonPropertyName("price")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public int Price { get; set; }
 
         [JsonPropertyName("currency")]
@@ -26,9 +27,11 @@
         public string? LegacyId { get; set; }
 
         [JsonPropertyName("is_subscribed")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool IsSubscribed { get; set; }
 
         [JsonPropertyName("can_subscribe")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool CanSubscribe { get; set; }
     }
 }

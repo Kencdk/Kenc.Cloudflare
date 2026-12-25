@@ -48,6 +48,13 @@
         }
 
         [TestMethod]
+        public void NullableConverters_WriteNull()
+        {
+            JsonSerializer.Serialize<DateTime?>(null, OptionsWith(new NullableDateTimeConverter())).Should().Be("null");
+            JsonSerializer.Serialize<DateTimeOffset?>(null, OptionsWith(new NullableDateTimeOffsetConverter())).Should().Be("null");
+        }
+
+        [TestMethod]
         public void NullableDateTimeConverter_ReadsNullWithoutThrowing()
         {
             var options = OptionsWith(new NullableDateTimeConverter());

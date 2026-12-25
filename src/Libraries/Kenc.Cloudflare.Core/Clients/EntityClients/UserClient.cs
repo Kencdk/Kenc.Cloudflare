@@ -7,33 +7,36 @@
     using Kenc.Cloudflare.Core.Entities;
     using Kenc.Cloudflare.Core.Payloads;
 
-    /// <summary>
-    /// Implementation of a <see cref="IUserClient"/>
-    /// </summary>
-    /// <inheritdoc/>
-    public class UserClient : CloudflareEntityClient
+    /// <inheritdoc cref="IUserClient"/>
+    public class UserClient : CloudflareEntityClient, IUserClient
     {
         public static readonly string EntityNameSingular = "user";
 
         private readonly Uri _baseUri;
-        private readonly UserTokensClient _userTokensClient;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="UserClient"/> class.
         /// </summary>
         /// <param name="httpClient">Client to use to send requests.</param>
-        public UserClient(HttpClient httpClient, Uri baseUri) : base(httpClient)
+        /// <param name="baseUri">Base URI of the API.</param>
+        public UserClient(HttpClient httpClient, Uri baseUri) : this(new CloudflareTransport(httpClient), baseUri)
         {
-            _baseUri = baseUri ?? throw new ArgumentNullException(nameof(baseUri));
-            _userTokensClient = new UserTokensClient(httpClient, new Uri(baseUri, $"{EntityNameSingular}/"));
         }
 
-        public UserTokensClient UserTokenClient => _userTokensClient;
+        internal UserClient(CloudflareTransport transport, Uri baseUri) : base(transport)
+        {
+            _baseUri = baseUri ?? throw new ArgumentNullException(nameof(baseUri));
+            UserTokenClient = new UserTokensClient(transport, new Uri(baseUri, $"{EntityNameSingular}/"));
+        }
+
+        public UserTokensClient UserTokenClient { get; }
+
+        IUserTokensClient IUserClient.UserTokenClient => UserTokenClient;
 
         public async Task<User> GetUserAsync(CancellationToken cancellationToken = default)
         {
             var targetUri = new Uri(_baseUri, EntityNameSingular);
-            return await GetAsync<User>(targetUri, cancellationToken);
+            return await SendAsync<User>("User.Get", HttpMethod.Get, targetUri, cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<User> PatchUserAsync(string? firstName = null, string? lastName = null, string? telephone = null, string? country = null, string? zipcode = null, CancellationToken cancellationToken = default)
@@ -48,7 +51,7 @@
                 Zipcode = zipcode
             };
 
-            return await PatchAsync<UpdateUserPayload, User>(targetUri, payload, cancellationToken);
+            return await SendAsync<UpdateUserPayload, User>("User.Patch", HttpMethod.Patch, targetUri, payload, cancellationToken).ConfigureAwait(false);
         }
     }
 }

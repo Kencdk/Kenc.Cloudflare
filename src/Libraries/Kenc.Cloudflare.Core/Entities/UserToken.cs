@@ -18,6 +18,7 @@
         public string Name { get; set; } = string.Empty;
 
         [JsonPropertyName("status")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public UserTokenStatus Status { get; set; }
 
         [JsonPropertyName("issued_on")]
@@ -88,6 +89,11 @@
         [EnumMember(Value = "disabled")]
         Disabled,
         [EnumMember(Value = "expired")]
-        Expired
+        Expired,
+        /// <summary>
+        /// A value this version of the library doesn't recognize.
+        /// </summary>
+        [EnumMember(Value = "unknown")]
+        Unknown
     }
 }

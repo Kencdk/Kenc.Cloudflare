@@ -1,8 +1,7 @@
 ﻿namespace Kenc.Cloudflare.Core
 {
-    using System.Collections.Generic;
+    using System.Net;
     using System.Net.Http;
-    using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
     using Kenc.Cloudflare.Core.Exceptions;
@@ -12,7 +11,10 @@
     /// <summary>
     /// Client handler that throws <see cref="CloudflareException"/> in case of error responses and fixes headers.
     /// </summary>
-    public class ApiClientHandler : DelegatingHandler
+    /// <remarks>
+    /// The clients in this library do this themselves. In their pipeline, this handler would hide error responses from retry handlers.
+    /// </remarks>
+    public partial class ApiClientHandler : DelegatingHandler
     {
         private readonly ILogger<ApiClientHandler> _logger;
 
@@ -38,38 +40,21 @@
                 request.Content.Headers.ContentType.CharSet = string.Empty;
             }
 
-            var httpResponseMessage = await base.SendAsync(request, cancellationToken);
+            var httpResponseMessage = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
             if (!httpResponseMessage.IsSuccessStatusCode)
             {
-                _logger.LogWarning("Encountered a non-positive http status code {StatusCode}", httpResponseMessage.StatusCode);
+                LogUnsuccessfulStatusCode(_logger, httpResponseMessage.StatusCode);
 
-                var content = await httpResponseMessage.Content.ReadAsStringAsync();
-
-                CloudflareResult? result = null;
-                try
+                using (httpResponseMessage)
                 {
-                    result = JsonSerializer.Deserialize<CloudflareResult>(content);
+                    throw await CloudflareErrorReader.ReadAsync(httpResponseMessage, cancellationToken).ConfigureAwait(false);
                 }
-                catch (JsonException)
-                {
-                    // response body wasn't the expected Cloudflare error envelope; fall through to the synthetic error below.
-                }
-
-                if (result?.Errors is { Count: > 0 })
-                {
-                    throw new CloudflareException(result.Errors);
-                }
-
-                // Non-success response with no parseable Cloudflare error payload.
-                var errors = new List<CloudflareApiError>
-                {
-                    new(((int)httpResponseMessage.StatusCode).ToString(), string.IsNullOrWhiteSpace(content) ? httpResponseMessage.ReasonPhrase ?? httpResponseMessage.StatusCode.ToString() : content)
-                };
-
-                throw new CloudflareException(errors);
             }
 
             return httpResponseMessage;
         }
+
+        [LoggerMessage(EventId = 2, EventName = "UnsuccessfulStatusCode", Level = LogLevel.Warning, Message = "Encountered a non-positive http status code {StatusCode}")]
+        private static partial void LogUnsuccessfulStatusCode(ILogger logger, HttpStatusCode statusCode);
     }
 }

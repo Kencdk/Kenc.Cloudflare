@@ -8,7 +8,7 @@ pool:
 
 variables:
    major: 0
-   minor: 1
+   minor: 2
    beta: true
    solution: '**/*.slnx'
    buildConfiguration: 'Release'
@@ -64,16 +64,31 @@ stages:
     timeoutInMinutes: 10 # how long to run the job before automatically cancelling
     displayName: Build_Steps
     steps:
+    - task: UseDotNet@2
+      displayName: Install the SDK pinned by global.json
+      inputs:
+        packageType: sdk
+        useGlobalJson: true
+    - task: UseDotNet@2
+      displayName: Install the .NET 10 runtime for the net10.0 tests
+      inputs:
+        packageType: runtime
+        version: 10.0.x
     - script: dotnet restore $(solution)
       name: dotnet_restore
     - script: "dotnet build $(solution) -c $(BuildConfiguration) /p:version=$(Build.BuildNumber) /p:assemblyversion=$(assemblyVersionStr)"
       name:  dotnet_build
-    - script: "dotnet test $(solution) --filter TestCategory!=IntegrationTests --logger trx"
+    - script: "dotnet test $(solution) -c $(BuildConfiguration) --no-build --filter TestCategory!=IntegrationTests --logger trx"
       name:  dotnet_test
+    # Must run before the extra builds below, which also write to drops.
     - task: CopyFiles@2
       inputs:
         Contents: 'drops/$(BuildConfiguration)/**/**'
         TargetFolder: '$(build.artifactstagingdirectory)'
+    - script: "dotnet test src/Libraries/Kenc.Cloudflare.Core.Tests -c $(BuildConfiguration) -f net10.0 -p:TestNetStandard=true -p:OutputSubDir=NetStandardTests --logger trx"
+      name:  dotnet_test_netstandard
+    - script: "dotnet publish src/Libraries/Kenc.Cloudflare.Core.AotSmokeTest -c $(BuildConfiguration) -r linux-x64 -o $(Agent.TempDirectory)/aot && $(Agent.TempDirectory)/aot/Kenc.Cloudflare.Core.AotSmokeTest"
+      name:  aot_smoke_test
     - task: PublishTestResults@2
       inputs:
         testRunner: VSTest

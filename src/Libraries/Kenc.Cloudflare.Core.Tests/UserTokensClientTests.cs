@@ -15,6 +15,7 @@
     public class UserTokensClientTests
     {
         private static readonly Uri TokensBaseUri = new(Global.BaseUri, "user/");
+
         private static readonly string TokenId = "ed17574386854bf78a67040be0a770b0";
 
         [TestMethod]
@@ -84,7 +85,7 @@
         [TestMethod]
         public async Task RollTokenAsync_CallsRestClient()
         {
-            var response = new CloudflareResult<string> { Result = "new-secret-value" };
+            var response = new CloudflareResult<string> { Success = true, Result = "new-secret-value" };
             var serialized = System.Text.Json.JsonSerializer.Serialize(response);
             var responseMessage = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
             {

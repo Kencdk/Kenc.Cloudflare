@@ -1,12 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="MSTest.TestAdapter" />
     <PackageReference Include="MSTest.TestFramework" />
@@ -14,6 +15,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Kenc.Cloudflare.Core\Kenc.Cloudflare.Core.csproj" />
+    <!-- Run with -p:TestNetStandard=true to test the build that older runtimes get. -->
+    <ProjectReference Update="..\Kenc.Cloudflare.Core\Kenc.Cloudflare.Core.csproj" SetTargetFramework="TargetFramework=netstandard2.1" Condition="'$(TestNetStandard)' == 'true'" />
   </ItemGroup>
 
 </Project>

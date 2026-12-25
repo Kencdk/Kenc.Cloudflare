@@ -5,11 +5,13 @@
 
     public class CloudflareApiMessage
     {
+        [JsonInclude]
         [JsonPropertyName("code")]
         [JsonConverter(typeof(FlexibleStringConverter))]
-        public string Code { get; private set; } = string.Empty;
+        public string Code { get; internal set; } = string.Empty;
 
+        [JsonInclude]
         [JsonPropertyName("message")]
-        public string Message { get; private set; } = string.Empty;
+        public string Message { get; internal set; } = string.Empty;
     }
 }

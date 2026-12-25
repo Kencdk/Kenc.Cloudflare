@@ -13,6 +13,7 @@
         {
             var response = new CloudflareResult<T>
             {
+                Success = true,
                 Result = entity
             };
 

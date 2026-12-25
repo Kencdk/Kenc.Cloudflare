@@ -1,7 +1,6 @@
 ﻿namespace Kenc.Cloudflare.Core.Clients
 {
     using System;
-    using System.Net;
     using System.Net.Http;
     using System.Reflection;
     using System.Runtime.InteropServices;
@@ -14,11 +13,7 @@
     /// <inheritdoc/>
     public class CloudflareClient : ICloudflareClient
     {
-        private const string AuthHeaderKey = "X-Auth-Key";
-        private const string AuthHeaderUsername = "X-Auth-Email";
-        private const string ApplicationJsonMime = "application/json";
-
-        private readonly HttpClient _httpClient;
+        internal static string UserAgent { get; } = CreateUserAgent();
 
         public ZoneClient Zones { get; private set; }
 
@@ -29,10 +24,8 @@
         /// <summary>
         /// Initializes a new instance of the <see cref="CloudflareClient"/> class.
         /// </summary>
-        /// <param name="restClientFactory">RestClient factory to use.</param>
-        /// <param name="username">Cloudflare Username</param>
-        /// <param name="apiKey">Cloudflare APIKey</param>
-        /// <param name="endpoint">Cloudflare Endpoint. <see cref="CloudflareAPIEndpoint"/></param>
+        /// <param name="httpClientFactory">Factory for the client to send requests with.</param>
+        /// <param name="options">Endpoint and credentials to use.</param>
         /// <exception cref="ArgumentNullException">Throws when any of the parameters are null or <see cref="string.Empty"/></exception>
         public CloudflareClient(IHttpClientFactory httpClientFactory, IOptions<CloudflareClientOptions> options)
         {
@@ -43,15 +36,12 @@
             }
             _ = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
 
-            _httpClient = httpClientFactory.CreateClient("Cloudflare");
-            var client = typeof(CloudflareClient);
-            var runtimeVersion = client.Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>();
-            var userAgent = $"{client.FullName}/{runtimeVersion?.Version} ({RuntimeInformation.OSDescription} {RuntimeInformation.ProcessArchitecture})";
+            var httpClient = httpClientFactory.CreateClient("Cloudflare");
 
             // are we using ApiKey or UserToken?
             if (!string.IsNullOrEmpty(cloudflareOptions.UserToken))
             {
-                _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", $"Bearer {cloudflareOptions.UserToken}");
+                httpClient.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", $"Bearer {cloudflareOptions.UserToken}");
             }
             else
             {
@@ -65,16 +55,38 @@
                     throw new ArgumentNullException($"{nameof(options)}.{nameof(options.Value)}.{nameof(cloudflareOptions.Username)}");
                 }
 
-                _httpClient.DefaultRequestHeaders.Add(AuthHeaderKey, cloudflareOptions.ApiKey);
-                _httpClient.DefaultRequestHeaders.Add(AuthHeaderUsername, cloudflareOptions.Username);
+                httpClient.DefaultRequestHeaders.Add(CloudflareAuthenticationHandler.ApiKeyHeader, cloudflareOptions.ApiKey);
+                httpClient.DefaultRequestHeaders.Add(CloudflareAuthenticationHandler.UsernameHeader, cloudflareOptions.Username);
             }
 
-            _httpClient.DefaultRequestHeaders.Add(HttpRequestHeader.UserAgent.ToString(), userAgent);
-            _httpClient.DefaultRequestHeaders.Add(HttpRequestHeader.ContentType.ToString(), ApplicationJsonMime);
+            httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", UserAgent);
 
-            Zones = new ZoneClient(_httpClient, cloudflareOptions.Endpoint);
-            UserClient = new UserClient(_httpClient, cloudflareOptions.Endpoint);
-            ZoneDNSSettingsClient = new ZoneDNSSettingsClient(_httpClient, cloudflareOptions.Endpoint);
+            var transport = new CloudflareTransport(httpClient);
+            var endpoint = EnsureTrailingSlash(cloudflareOptions.Endpoint);
+            Zones = new ZoneClient(transport, endpoint);
+            UserClient = new UserClient(transport, endpoint);
+            ZoneDNSSettingsClient = new ZoneDNSSettingsClient(transport, endpoint);
+        }
+
+        /// <remarks>The transport's message handlers must add the credentials.</remarks>
+        internal CloudflareClient(CloudflareTransport transport, Uri endpoint)
+        {
+            endpoint = EnsureTrailingSlash(endpoint);
+            Zones = new ZoneClient(transport, endpoint);
+            UserClient = new UserClient(transport, endpoint);
+            ZoneDNSSettingsClient = new ZoneDNSSettingsClient(transport, endpoint);
+        }
+
+        // Without the slash, relative URIs would replace the last path segment.
+        private static Uri EnsureTrailingSlash(Uri endpoint)
+        {
+            return endpoint.AbsoluteUri.EndsWith('/') ? endpoint : new Uri(endpoint.AbsoluteUri + "/");
+        }
+
+        private static string CreateUserAgent()
+        {
+            var version = typeof(CloudflareClient).Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version;
+            return $"Kenc.Cloudflare/{version} ({RuntimeInformation.OSDescription} {RuntimeInformation.ProcessArchitecture})";
         }
     }
 }

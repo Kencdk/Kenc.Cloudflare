@@ -12,5 +12,8 @@
 
         [JsonPropertyName("total_count")]
         public int TotalCount { get; set; }
+
+        [JsonPropertyName("total_pages")]
+        public int TotalPages { get; set; }
     }
 }

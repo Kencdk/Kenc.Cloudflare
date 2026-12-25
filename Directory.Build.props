@@ -7,9 +7,15 @@
     ********
     -->
   <PropertyGroup>  
-    <LangVersion>14.0</LangVersion>
+    <LangVersion>15.0</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- A newly published advisory shouldn't break builds of unchanged code. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <ContinuousIntegrationBuild Condition="'$(TF_BUILD)' == 'true'">true</ContinuousIntegrationBuild>
     <FileAlignment>512</FileAlignment>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- FluentAssertions otherwise writes an AI skill file into the repository on every build. -->
+    <FluentAssertionsSkill>false</FluentAssertionsSkill>
   </PropertyGroup>
 
   <!-- include Ken Christensen in all assemblies -->
@@ -17,7 +23,7 @@
     <Company>Ken Christensen</Company>
     <Product>Kenc.Cloudflare</Product>
     <Authors>Ken Christensen</Authors>
-    <Copyright>© 2025 Ken Christensen. All rights reserved.</Copyright>
+    <Copyright>© 2026 Ken Christensen. All rights reserved.</Copyright>
   </PropertyGroup>
 
   <!-- Saving some paths that are used elsewhere in MSBuild settings and targets -->

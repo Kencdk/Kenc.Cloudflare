@@ -17,7 +17,14 @@
 
         public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options)
         {
-            writer.WriteStringValue(value.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
+            writer.WriteStringValue(Format(value));
+        }
+
+        internal static string Format(DateTime value)
+        {
+            // ToUniversalTime would treat Unspecified as local time and shift it.
+            var utc = value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : value;
+            return utc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
         }
     }
 }

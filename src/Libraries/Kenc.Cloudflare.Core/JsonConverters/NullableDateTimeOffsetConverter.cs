@@ -24,7 +24,11 @@
         {
             if (value.HasValue)
             {
-                writer.WriteStringValue(value.Value.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
+                writer.WriteStringValue(value.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                writer.WriteNullValue();
             }
         }
     }

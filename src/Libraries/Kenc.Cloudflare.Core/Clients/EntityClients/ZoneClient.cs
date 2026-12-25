@@ -9,11 +9,15 @@
     using Kenc.Cloudflare.Core.Clients.Enums;
     using Kenc.Cloudflare.Core.Entities;
     using Kenc.Cloudflare.Core.Helpers;
+    using Kenc.Cloudflare.Core.PayloadEntities;
     using Kenc.Cloudflare.Core.Payloads;
 
-    public class ZoneClient : CloudflareEntityClient
+    /// <inheritdoc cref="IZoneClient"/>
+    public class ZoneClient : CloudflareEntityClient, IZoneClient
     {
         public static readonly string EntityNamePlural = "zones";
+
+        private const int ListAllPageSize = 50;
 
         private readonly Uri _baseUri;
 
@@ -21,26 +25,27 @@
 
         public ZoneDNSSettingsClient DNSSettings { get; private set; }
 
+        IZoneSettingsClient IZoneClient.Settings => Settings;
+
+        IZoneDNSSettingsClient IZoneClient.DNSSettings => DNSSettings;
+
         /// <summary>
-        /// Initializes a new instance of the <see cref="ZoneClient"/>
+        /// Initializes a new instance of the <see cref="ZoneClient"/> class.
         /// </summary>
         /// <param name="httpClient">Client to use to send requests.</param>
-        public ZoneClient(HttpClient httpClient, Uri baseUri) : base(httpClient)
+        /// <param name="baseUri">Base URI of the API.</param>
+        public ZoneClient(HttpClient httpClient, Uri baseUri) : this(new CloudflareTransport(httpClient), baseUri)
+        {
+        }
+
+        internal ZoneClient(CloudflareTransport transport, Uri baseUri) : base(transport)
         {
             _baseUri = baseUri ?? throw new ArgumentNullException(nameof(baseUri));
 
-            Settings = new ZoneSettingsClient(httpClient, baseUri);
-            DNSSettings = new ZoneDNSSettingsClient(httpClient, baseUri);
+            Settings = new ZoneSettingsClient(transport, baseUri);
+            DNSSettings = new ZoneDNSSettingsClient(transport, baseUri);
         }
 
-        /// <summary>
-        /// Create a new zone
-        /// </summary>
-        /// <param name="name">Name of the zone.</param>
-        /// <param name="account">Account object with name and id.</param>
-        /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns><see cref="Zone"/>.</returns>
-        /// <exception cref="Exceptions.CloudflareException">Thrown when an error is returned from the Cloudflare API.</exception>
         public async Task<Zone> CreateAsync(string name, Account account, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrEmpty(name))
@@ -59,15 +64,9 @@
             }
 
             var payload = new CreateZonePayload(name, account);
-            return await PostAsync<CreateZonePayload, Zone>(new Uri(_baseUri, EntityNamePlural), payload, cancellationToken);
+            return await SendAsync<CreateZonePayload, Zone>("Zones.Create", HttpMethod.Post, new Uri(_baseUri, EntityNamePlural), payload, cancellationToken).ConfigureAwait(false);
         }
 
-        /// <summary>
-        /// Retrieves a single zone based on <paramref name="identifier"/>.
-        /// </summary>
-        /// <param name="identifier">Zone identifier.</param>
-        /// <returns><see cref="Zone"/></returns>
-        /// <exception cref="Exceptions.CloudflareException">Thrown when an error is returned from the Cloudflare API.</exception>
         public async Task<Zone> GetAsync(string identifier, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrEmpty(identifier))
@@ -75,22 +74,21 @@
                 throw new ArgumentNullException(nameof(identifier));
             }
 
-            return await GetAsync<Zone>(new Uri(_baseUri, $"{EntityNamePlural}/{Uri.EscapeDataString(identifier)}"), cancellationToken);
+            return await SendAsync<Zone>("Zones.Get", HttpMethod.Get, new Uri(_baseUri, $"{EntityNamePlural}/{Uri.EscapeDataString(identifier)}"), cancellationToken).ConfigureAwait(false);
         }
 
-        /// <summary>
-        /// List zones.
-        /// </summary>
-        /// <param name="domain">Filter to include this domain.</param>
-        /// <param name="status">Filter for status.</param>
-        /// <param name="page">Page (when paging results).</param>
-        /// <param name="perPage">Results per page.</param>
-        /// <param name="order">Sorting order.</param>
-        /// <param name="direction">Sorting direction.</param>
-        /// <param name="match">Match settings.</param>
-        /// <returns><see cref="IList{Zone}"/> of all zones matching the filters.</returns>
-        /// <exception cref="Exceptions.CloudflareException">Thrown when an error is returned from the Cloudflare API.</exception>
         public async Task<IList<Zone>> ListAsync(string? domain = null, ZoneStatus? status = null, int? page = null, int? perPage = null, string? order = null, Direction? direction = null, Match? match = null, CancellationToken cancellationToken = default)
+        {
+            var uri = CreateListUri(domain, status, page, perPage, order, direction, match);
+            return await SendAsync<EntityList<Zone>>("Zones.List", HttpMethod.Get, uri, cancellationToken).ConfigureAwait(false);
+        }
+
+        public IAsyncEnumerable<Zone> ListAllAsync(string? domain = null, ZoneStatus? status = null, string? order = null, Direction? direction = null, Match? match = null, CancellationToken cancellationToken = default)
+        {
+            return ListAllAsync<Zone>("Zones.List", page => CreateListUri(domain, status, page, ListAllPageSize, order, direction, match), ListAllPageSize, cancellationToken);
+        }
+
+        private Uri CreateListUri(string? domain, ZoneStatus? status, int? page, int? perPage, string? order, Direction? direction, Match? match)
         {
             var parameters = new List<string>();
             if (!string.IsNullOrEmpty(domain))
@@ -130,21 +128,9 @@
 
             var queryString = parameters.Count != 0 ? $"?{string.Join('&', parameters)}" : string.Empty;
 
-            var uri = new Uri(_baseUri, $"{EntityNamePlural}{queryString}");
-            return await GetAsync<EntityList<Zone>>(uri, cancellationToken);
+            return new Uri(_baseUri, $"{EntityNamePlural}{queryString}");
         }
 
-        /// <summary>
-        /// Patches a zone.
-        /// Only non-null values will be updated.
-        /// https://api.cloudflare.com/#zone-edit-zone
-        /// </summary>
-        /// <param name="identifier">Target zone identifier.</param>
-        /// <param name="paused">Indicates if the zone is only using Cloudflare DNS services. A true value means the zone will not receive security or performance benefits.</param>
-        /// <param name="vanityNameServers">An array of domains used for custom name servers. This is only available for Business and Enterprise plans.</param>
-        /// <param name="planId">The desired plan for the zone. Changing this value will create/cancel associated subscriptions. To view available plans for this zone, see Zone Plans</param>
-        /// <returns>The resulting <see cref="Zone"/> object.</returns>
-        /// <exception cref="Exceptions.CloudflareException">Thrown when an error is returned from the Cloudflare API.</exception>
         public async Task<Zone> PatchZoneAsync(string identifier, bool? paused = null, IList<string>? vanityNameServers = null, string? planId = null, CancellationToken cancellationToken = default)
         {
             var targetUri = new Uri(_baseUri, $"{EntityNamePlural}/{Uri.EscapeDataString(identifier)}");
@@ -155,16 +141,9 @@
                 VanityNameServers = vanityNameServers?.ToArray()
             };
 
-            return await PatchAsync<UpdateZonePayload, Zone>(targetUri, payload, cancellationToken);
+            return await SendAsync<UpdateZonePayload, Zone>("Zones.Patch", HttpMethod.Patch, targetUri, payload, cancellationToken).ConfigureAwait(false);
         }
 
-        /// <summary>
-        /// Initiate another zone activation check for the target zone.
-        /// </summary>
-        /// <param name="identifier">Target zone identifier.</param>
-        /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>Identifier of the new zone check.</returns>
-        /// <exception cref="Exceptions.CloudflareException">Thrown when an error is returned from the Cloudflare API.</exception>
         public async Task<IdResult> InitiateZoneActivationCheckAsync(string identifier, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrEmpty(identifier))
@@ -173,17 +152,9 @@
             }
 
             var uri = new Uri(_baseUri, $"{EntityNamePlural}/{Uri.EscapeDataString(identifier)}/activation_check");
-            return await PutAsync<IdResult>(uri, cancellationToken);
+            return await SendAsync<IdResult>("Zones.CheckActivation", HttpMethod.Put, uri, cancellationToken).ConfigureAwait(false);
         }
 
-        /// <summary>
-        /// Remove ALL files from Cloudflares cache.
-        /// </summary>
-        /// <param name="identifier">Target zone identifier.</param>
-        /// <param name="purgeEverything">Purge everything?</param>
-        /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>Identifier of the new zone check.</returns>
-        /// <exception cref="Exceptions.CloudflareException">Thrown when an error is returned from the Cloudflare API.</exception>
         public async Task<IdResult> PurgeAllFiles(string identifier, bool purgeEverything, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrEmpty(identifier))
@@ -193,19 +164,9 @@
 
             var uri = new Uri(_baseUri, $"{EntityNamePlural}/{Uri.EscapeDataString(identifier)}/purge_cache");
             var payload = new PurgeCachePayload(purgeEverything);
-            return await PostAsync<PurgeCachePayload, IdResult>(uri, payload, cancellationToken);
+            return await SendAsync<PurgeCachePayload, IdResult>("Zones.PurgeCache", HttpMethod.Post, uri, payload, cancellationToken).ConfigureAwait(false);
         }
 
-        /// <summary>
-        /// Granularly remove one or more files from Cloudflare's cache either by specifying the host or the associated Cache-Tag.
-        /// </summary>
-        /// <param name="identifier">Target zone identifier.</param>
-        /// <param name="tags">Array of tags to clean/</param>
-        /// <param name="hosts">Array of hosts to clean.</param>
-        /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>Identifier of the operation as an <see cref="IdResult"/>.</returns>
-        /// <remarks>Enterprise only feature.</remarks>
-        /// <exception cref="Exceptions.CloudflareException">Thrown when an error is returned from the Cloudflare API.</exception>
         public async Task<IdResult> PurgeFilesByTagsOrHosts(string identifier, string[] tags, string[] hosts, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrEmpty(identifier))
@@ -220,16 +181,9 @@
 
             var uri = new Uri(_baseUri, $"{EntityNamePlural}/{Uri.EscapeDataString(identifier)}/purge_cache");
             var payload = new PurgeFilesByTagsOrHostsPayload(tags ?? [], hosts ?? []);
-            return await PostAsync<PurgeFilesByTagsOrHostsPayload, IdResult>(uri, payload, cancellationToken);
+            return await SendAsync<PurgeFilesByTagsOrHostsPayload, IdResult>("Zones.PurgeCache", HttpMethod.Post, uri, payload, cancellationToken).ConfigureAwait(false);
         }
 
-        /// <summary>
-        /// Attempts to delete a zone identified by <paramref name="identifier"/>
-        /// </summary>
-        /// <param name="identifier">Identifier of the zone to delete.</param>
-        /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns><see cref="IdResult"/></returns>
-        /// <exception cref="Exceptions.CloudflareException">Thrown when an error is returned from the Cloudflare API.</exception>
         public async Task<IdResult> DeleteAsync(string identifier, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrEmpty(identifier))
@@ -237,7 +191,7 @@
                 throw new ArgumentNullException(nameof(identifier));
             }
 
-            return await DeleteAsync<IdResult>(new Uri(_baseUri, $"{EntityNamePlural}/{Uri.EscapeDataString(identifier)}"), cancellationToken);
+            return await SendAsync<IdResult>("Zones.Delete", HttpMethod.Delete, new Uri(_baseUri, $"{EntityNamePlural}/{Uri.EscapeDataString(identifier)}"), cancellationToken).ConfigureAwait(false);
         }
     }
 }

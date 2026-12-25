@@ -3,6 +3,7 @@
     using System;
     using System.Text.Json.Serialization;
     using Kenc.Cloudflare.Core.Clients.Enums;
+    using Kenc.Cloudflare.Core.JsonConverters;
 
     public class DNSRecord : ICloudflareEntity
     {
@@ -42,7 +43,11 @@
         [JsonPropertyName("modified_on")]
         public DateTime? ModifiedOn { get; set; }
 
+        /// <summary>
+        /// Structured data, e.g. of SRV records, as raw JSON text.
+        /// </summary>
         [JsonPropertyName("data")]
+        [JsonConverter(typeof(FlexibleStringConverter))]
         public string Data { get; set; } = string.Empty;
     }
 }

@@ -1,6 +1,7 @@
 ﻿namespace Kenc.Cloudflare.Core
 {
     using System;
+    using Kenc.Cloudflare.Core.Clients;
 
     public class CloudflareClientOptions
     {
@@ -15,9 +16,9 @@
         public string? Username { get; set; }
 
         /// <summary>
-        /// Api endpoint to use with Cloudflare client.
+        /// Api endpoint to use with Cloudflare client. Defaults to <see cref="CloudflareAPIEndpoint.V4Endpoint"/>.
         /// </summary>
-        public Uri? Endpoint { get; set; }
+        public Uri? Endpoint { get; set; } = CloudflareAPIEndpoint.V4Endpoint;
 
         /// <summary>
         /// User token to use instead of API key / username pair.

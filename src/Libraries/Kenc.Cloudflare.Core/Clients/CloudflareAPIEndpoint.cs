@@ -10,6 +10,6 @@
         /// <summary>
         /// Cloudflare API v4 endpoint.
         /// </summary>
-        public readonly static Uri V4Endpoint = new("https://api.cloudflare.com/client/v4/");
+        public static readonly Uri V4Endpoint = new("https://api.cloudflare.com/client/v4/");
     }
 }

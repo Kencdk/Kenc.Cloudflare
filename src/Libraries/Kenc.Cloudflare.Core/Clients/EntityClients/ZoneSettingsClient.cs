@@ -9,24 +9,26 @@
     /// <summary>
     /// Client for interacting with Zone Settings, https://api.cloudflare.com/#zone-settings-properties
     /// </summary>
-    public class ZoneSettingsClient : CloudflareEntityClient
+    public class ZoneSettingsClient : CloudflareEntityClient, IZoneSettingsClient
     {
         private const string EntityNamePlural = "settings";
 
+        /// <summary>
+        /// Path segment of the settings entity. The casing is part of the published API.
+        /// </summary>
+        public static readonly string entityNamePlural = EntityNamePlural;
+
         private readonly Uri _baseUri;
 
-        public ZoneSettingsClient(HttpClient httpClient, Uri baseUri) : base(httpClient)
+        public ZoneSettingsClient(HttpClient httpClient, Uri baseUri) : this(new CloudflareTransport(httpClient), baseUri)
+        {
+        }
+
+        internal ZoneSettingsClient(CloudflareTransport transport, Uri baseUri) : base(transport)
         {
             this._baseUri = baseUri ?? throw new ArgumentNullException(nameof(baseUri));
         }
 
-        /// <summary>
-        /// Retrieves available settings for your user in relation to a zone
-        /// </summary>
-        /// <param name="zoneIdentifier">Target zone identifier.</param>
-        /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>An <see cref="EntityList{ZoneSetting}" /></returns>
-        /// <exception cref="Exceptions.CloudflareException">Thrown when an error is returned from the Cloudflare API.</exception>
         public async Task<EntityList<ZoneSetting>> ListAsync(string zoneIdentifier, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrEmpty(zoneIdentifier))
@@ -35,16 +37,9 @@
             }
 
             var uri = new Uri(_baseUri, $"{ZoneClient.EntityNamePlural}/{Uri.EscapeDataString(zoneIdentifier)}/{EntityNamePlural}");
-            return await GetAsync<EntityList<ZoneSetting>>(uri, cancellationToken);
+            return await SendAsync<EntityList<ZoneSetting>>("ZoneSettings.List", HttpMethod.Get, uri, cancellationToken).ConfigureAwait(false);
         }
 
-        /// <summary>
-        /// Retrieves a single setting.
-        /// </summary>
-        /// <param name="zoneIdentifier">Target zone identifier.</param>
-        /// <param name="name">Target setting name.</param>
-        /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns></returns>
         public async Task<ZoneSetting> GetAsync(string zoneIdentifier, string name, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrEmpty(zoneIdentifier))
@@ -58,7 +53,7 @@
             }
 
             var uri = new Uri(_baseUri, $"{ZoneClient.EntityNamePlural}/{Uri.EscapeDataString(zoneIdentifier)}/{EntityNamePlural}/{Uri.EscapeDataString(name)}");
-            return await GetAsync<ZoneSetting>(uri, cancellationToken);
+            return await SendAsync<ZoneSetting>("ZoneSettings.Get", HttpMethod.Get, uri, cancellationToken).ConfigureAwait(false);
         }
     }
 }

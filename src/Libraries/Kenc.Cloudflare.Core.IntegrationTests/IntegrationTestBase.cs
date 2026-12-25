@@ -2,12 +2,11 @@
 {
     using System.Collections.Generic;
     using Kenc.Cloudflare.Core.Clients;
-    using Kenc.Cloudflare.Core.Helpers;
     using Microsoft.Extensions.Configuration;
     using Microsoft.Extensions.DependencyInjection;
     using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-    [TestCategory("IntegrationTests"), TestClass]
+    [TestCategory("IntegrationTests")]
     public abstract class IntegrationTestBase
     {
         public TestContext TestContext { get; set; }
@@ -26,7 +25,6 @@
                 .Build();
 
             var serviceCollection = new ServiceCollection();
-            serviceCollection.AddHttpClient();
             serviceCollection.AddCloudflareClient(configuration);
             var services = serviceCollection.BuildServiceProvider();
             return services.GetRequiredService<ICloudflareClient>();

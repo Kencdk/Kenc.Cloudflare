@@ -1,4 +1,4 @@
-﻿namespace Kenc.Cloudflare.Core.Payloads
+﻿namespace Kenc.Cloudflare.Core.PayloadEntities
 {
     using System.Text.Json.Serialization;
     using Kenc.Cloudflare.Core.Entities;

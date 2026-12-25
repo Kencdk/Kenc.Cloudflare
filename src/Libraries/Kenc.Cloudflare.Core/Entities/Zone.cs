@@ -45,7 +45,7 @@
         [JsonPropertyName("owner")]
         public ZoneOwner? Owner { get; set; }
 
-        [JsonPropertyName("Account")]
+        [JsonPropertyName("account")]
         public Account? Account { get; set; }
 
         [JsonPropertyName("permissions")]

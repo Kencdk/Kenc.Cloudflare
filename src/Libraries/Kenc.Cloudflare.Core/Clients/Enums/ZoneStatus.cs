@@ -17,6 +17,11 @@
         [EnumMember(Value = "deactivated")]
         Deactivated,
         [EnumMember(Value = "read-only")]
-        ReadOnly
+        ReadOnly,
+        /// <summary>
+        /// A value this version of the library doesn't recognize.
+        /// </summary>
+        [EnumMember(Value = "unknown")]
+        Unknown
     }
 }

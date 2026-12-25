@@ -1,7 +1,6 @@
 ﻿namespace Kenc.Cloudflare.Core.JsonConverters
 {
     using System;
-    using System.Globalization;
     using System.Text.Json;
     using System.Text.Json.Serialization;
 
@@ -24,7 +23,11 @@
         {
             if (value.HasValue)
             {
-                writer.WriteStringValue(value.Value.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
+                writer.WriteStringValue(DateTimeConverter.Format(value.Value));
+            }
+            else
+            {
+                writer.WriteNullValue();
             }
         }
     }

@@ -12,6 +12,7 @@
         /// Boolean value indicating whether or not membership in this account requires that Two-Factor Authentication is enabled
         /// </summary>
         [JsonPropertyName("enforce_twofactor")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool EnforceTwofactor { get; set; }
     }
 }

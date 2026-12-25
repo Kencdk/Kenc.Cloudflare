@@ -41,6 +41,7 @@
             var factory = new FakeHttpClientFactory(new FakeHttpMessageHandler([]));
             var options = Options.Create(new CloudflareClientOptions
             {
+                Endpoint = null,
                 UserToken = "sometoken"
             });
 
